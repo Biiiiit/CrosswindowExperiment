@@ -1,0 +1,2 @@
+/** Slugs of PoCs that have a real page instead of the placeholder. */
+export const implemented = new Set<string>(["broadcast-channel"]);

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { implemented } from "../implemented";
 import { pocs } from "../pocs";
 
 export default function Home() {
@@ -26,7 +27,7 @@ export default function Home() {
               </td>
               <td>{p.group === "core" ? "Core" : "Extended"}</td>
               <td>{p.section}</td>
-              <td>Placeholder</td>
+              <td>{implemented.has(p.slug) ? "Built" : "Placeholder"}</td>
             </tr>
           ))}
         </tbody>

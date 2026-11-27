@@ -1,4 +1,10 @@
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import AccountExample from "./examples/AccountExample";
+import EditorExample from "./examples/EditorExample";
+import LiveDataExample from "./examples/LiveDataExample";
+import NewVersionExample from "./examples/NewVersionExample";
+import WebshopExample from "./examples/WebshopExample";
+import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
 import Home from "./pages/Home";
 import PocPlaceholder from "./pages/PocPlaceholder";
 import { pocs, type Group } from "./pocs";
@@ -32,17 +38,35 @@ function Nav() {
   );
 }
 
-export default function App() {
+function Shell() {
   return (
     <div className="shell">
       <Nav />
       <main className="content">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/poc/:slug" element={<PocPlaceholder />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Outlet />
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route path="/" element={<Home />} />
+        <Route
+          path="/poc/broadcast-channel"
+          element={<BroadcastChannelPoc />}
+        />
+        <Route path="/poc/:slug" element={<PocPlaceholder />} />
+      </Route>
+      {/* Examples open in popup windows, so they get no navigation shell. */}
+      <Route path="/examples/account" element={<AccountExample />} />
+      <Route path="/examples/webshop" element={<WebshopExample />} />
+      <Route path="/examples/editor" element={<EditorExample />} />
+      <Route path="/examples/live-data" element={<LiveDataExample />} />
+      <Route path="/examples/new-version" element={<NewVersionExample />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
