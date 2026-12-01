@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import research from "../../research/research.md?raw";
-import "./research.css";
+import "./Research.css";
 
 const slugify = (s: string) =>
   s
