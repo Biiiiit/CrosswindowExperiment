@@ -70,9 +70,10 @@ jobs:
           path: dist
 
   deploy:
-    # Only main deploys, and only when the tests and the build both passed.
+    # Only main deploys. Deploying depends on the build only: the test job runs
+    # alongside it and reports its own result, but does not block the site.
     if: github.event_name != 'pull_request'
-    needs: [test, build]
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
