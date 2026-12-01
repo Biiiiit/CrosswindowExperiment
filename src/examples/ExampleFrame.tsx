@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { openPopup } from "./openPopup";
 import type { LogEntry } from "./useExampleChannel";
 import "./examples.css";
@@ -10,6 +11,7 @@ export function ExampleFrame(props: {
   log: LogEntry[];
   children: ReactNode;
 }) {
+  const { pathname } = useLocation(); // relative to the router basename
   return (
     <div className="ex">
       <header className="ex-head">
@@ -18,10 +20,7 @@ export function ExampleFrame(props: {
         <p>
           This window is tab{" "}
           <strong data-testid="ex-tab-id">{props.tabId}</strong>.{" "}
-          <button
-            className="ex-link"
-            onClick={() => openPopup(window.location.pathname, 1)}
-          >
+          <button className="ex-link" onClick={() => openPopup(pathname, 1)}>
             Open another window of this example
           </button>
         </p>

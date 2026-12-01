@@ -7,6 +7,7 @@ import WebshopExample from "./examples/WebshopExample";
 import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
 import Home from "./pages/Home";
 import PocPlaceholder from "./pages/PocPlaceholder";
+import Research from "./pages/Research";
 import { pocs, type Group } from "./pocs";
 
 const groupLabel: Record<Group, string> = {
@@ -19,6 +20,14 @@ function Nav() {
     <nav className="nav" aria-label="Proof of concepts">
       <NavLink to="/" end className="nav-home">
         Test bench
+      </NavLink>
+      <ul>
+        <li>
+          <NavLink to="/research">Research</NavLink>
+        </li>
+      </ul>
+      <NavLink to="/research" className="nav-home">
+        Research
       </NavLink>
       {(["core", "extended"] as Group[]).map((group) => (
         <div key={group}>
@@ -54,6 +63,7 @@ export default function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route path="/" element={<Home />} />
+        <Route path="/research" element={<Research />} />
         <Route
           path="/poc/broadcast-channel"
           element={<BroadcastChannelPoc />}

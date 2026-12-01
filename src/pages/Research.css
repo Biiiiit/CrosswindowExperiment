@@ -1,0 +1,93 @@
+.rs {
+  max-width: 46rem;
+}
+.rs h1 {
+  margin-bottom: 0.25rem;
+}
+.rs h2 {
+  font-size: 1.35rem;
+  margin: 2.5rem 0 0.75rem;
+  scroll-margin-top: 1rem;
+}
+.rs h3 {
+  font-size: 1.1rem;
+  margin: 1.75rem 0 0.5rem;
+  scroll-margin-top: 1rem;
+}
+.rs p,
+.rs li {
+  max-width: 68ch;
+}
+.rs ol,
+.rs ul {
+  padding-left: 1.4rem;
+}
+.rs li {
+  margin-bottom: 0.4rem;
+}
+.rs code {
+  font-size: 0.9em;
+  background: var(--accent-bg);
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+}
+.rs table code {
+  background: none;
+  padding: 0;
+}
+.rs-scroll {
+  overflow-x: auto;
+  margin: 1rem 0 1.5rem;
+}
+.rs-scroll .index th,
+.rs-scroll .index td {
+  vertical-align: top;
+  min-width: 7rem;
+}
+.rs-toc {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin: 1.5rem 0;
+}
+.rs-toc summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.rs-toc ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  columns: 2;
+  column-gap: 2rem;
+}
+.rs-toc li {
+  margin: 0;
+  padding: 0.15rem 0;
+  break-inside: avoid;
+}
+.rs-toc .rs-sub {
+  padding-left: 1rem;
+  font-size: 0.95em;
+}
+.rs-toc a {
+  text-decoration: none;
+}
+.rs-toc a:hover {
+  text-decoration: underline;
+}
+.rs h2#references ~ ul {
+  list-style: none;
+  padding: 0;
+}
+.rs h2#references ~ ul li {
+  padding-left: 2rem;
+  text-indent: -2rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .rs-toc ul {
+    columns: 1;
+  }
+}
