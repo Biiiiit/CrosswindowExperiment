@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { openPopup } from "./openPopup";
 import type { LogEntry } from "./useExampleChannel";
-import "./examples.css";
+import "./Examples.css";
 
 export function ExampleFrame(props: {
   title: string;
