@@ -8,7 +8,7 @@ export interface Msg {
 }
 export interface LogEntry {
   id: number;
-  dir: "sent" | "received";
+  dir: "sent" | "received" | "rejected";
   text: string;
 }
 export type Send = (kind: string, data?: unknown) => void;

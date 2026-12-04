@@ -1,0 +1,18 @@
+.pm-frame {
+  width: 100%;
+  max-width: 34rem;
+  height: 7.5rem;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 0 0 0.75rem;
+}
+.pm-balance {
+  font-size: 1.6rem;
+  font-weight: 600;
+  margin: 0.25rem 0 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.pm-status {
+  font-weight: 600;
+}

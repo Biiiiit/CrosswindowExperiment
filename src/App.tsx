@@ -1,10 +1,16 @@
 import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import PostMessagePopup from "./examples/PostMessagePopup";
+import LoginExample from "./examples/LoginExample";
+import LoginProvider from "./examples/LoginProvider";
+import PaymentExample from "./examples/PaymentExample";
+import EmbedExample from "./examples/EmbedExample";
 import AccountExample from "./examples/AccountExample";
 import EditorExample from "./examples/EditorExample";
 import LiveDataExample from "./examples/LiveDataExample";
 import NewVersionExample from "./examples/NewVersionExample";
 import WebshopExample from "./examples/WebshopExample";
 import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
+import PostMessagePoc from "./pages/PostMessagePoc";
 import Home from "./pages/Home";
 import PocPlaceholder from "./pages/PocPlaceholder";
 import Research from "./pages/Research";
@@ -64,6 +70,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/" element={<Home />} />
         <Route path="/research" element={<Research />} />
+        <Route path="/poc/post-message" element={<PostMessagePoc />} />
         <Route
           path="/poc/broadcast-channel"
           element={<BroadcastChannelPoc />}
@@ -76,6 +83,14 @@ export default function App() {
       <Route path="/examples/editor" element={<EditorExample />} />
       <Route path="/examples/live-data" element={<LiveDataExample />} />
       <Route path="/examples/new-version" element={<NewVersionExample />} />
+      <Route
+        path="/examples/postmessage-popup"
+        element={<PostMessagePopup />}
+      />
+      <Route path="/examples/login" element={<LoginExample />} />
+      <Route path="/examples/login-provider" element={<LoginProvider />} />
+      <Route path="/examples/payment" element={<PaymentExample />} />
+      <Route path="/examples/embed" element={<EmbedExample />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
