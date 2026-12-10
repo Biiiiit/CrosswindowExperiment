@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { ExampleFrame } from "./ExampleFrame";
-import { openPopup } from "./openPopup";
+import { openPopup, openPopupAt } from "./openPopup";
+import { OriginSwitch, usePartner } from "./Partner";
 import { usePmLog } from "./pmLog";
-
-// In a real app the identity provider has its own origin. Here it is served from
-// the same origin, so that is the one origin this page trusts.
-const PROVIDER_ORIGIN = window.location.origin;
 
 export default function LoginExample() {
   const { log, add } = usePmLog();
   const [user, setUser] = useState<string | null>(null);
+  const partner = usePartner();
+  const [useReal, setUseReal] = useState(true);
+  const real = useReal && partner.partner !== null;
   const popupRef = useRef<Window | null>(null);
+  const providerOrigin = useRef(window.location.origin);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -30,8 +31,11 @@ export default function LoginExample() {
         );
         return;
       }
-      if (e.origin !== PROVIDER_ORIGIN) {
-        add("rejected", `${d.type} from unexpected origin "${e.origin}"`);
+      if (e.origin !== providerOrigin.current) {
+        add(
+          "rejected",
+          `${d.type} from unexpected origin "${e.origin}" (expected ${providerOrigin.current})`,
+        );
         return;
       }
       if (d.type === "login-result" && typeof d.user === "string") {
@@ -46,18 +50,33 @@ export default function LoginExample() {
   }, [add]);
 
   function signIn() {
-    const q = encodeURIComponent(window.location.origin);
-    popupRef.current = openPopup(`/examples/login-provider?opener=${q}`, 1);
-    add("sent", "opened the sign-in popup");
+    const q = `?opener=${encodeURIComponent(window.location.origin)}`;
+    if (real && partner.partner) {
+      providerOrigin.current = partner.partner.origin;
+      popupRef.current = openPopupAt(
+        partner.partner.pageUrl("/examples/login-provider") + q,
+        1,
+      );
+    } else {
+      providerOrigin.current = window.location.origin;
+      popupRef.current = openPopup(`/examples/login-provider${q}`, 1);
+    }
+    add("sent", `opened the sign-in popup at ${providerOrigin.current}`);
   }
 
   return (
     <ExampleFrame
       title="Signing in with a popup"
-      intro="The app opens a sign-in window and waits for its answer. The answer arrives as a postMessage."
+      intro="The app opens a sign-in window from another website and waits for its answer. The answer arrives as a postMessage."
       log={log}
       logTitle="What this page received"
     >
+      <OriginSwitch
+        state={partner}
+        checked={useReal}
+        onChange={setUseReal}
+        what="sign-in popup"
+      />
       <div className="ex-card">
         <p>
           Status:{" "}

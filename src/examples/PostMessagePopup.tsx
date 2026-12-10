@@ -25,6 +25,7 @@ interface Run {
 
 export default function PostMessagePopup() {
   const [origin] = useState(parentOrigin);
+  const popupId = new URLSearchParams(window.location.search).get("id");
   const { log, add } = usePmLog();
   const [text, setText] = useState("");
   const runs = useRef(new Map<string, Run>());
@@ -119,7 +120,9 @@ export default function PostMessagePopup() {
 
   return (
     <ExampleFrame
-      title="postMessage: the popup"
+      title={
+        popupId ? `postMessage: popup #${popupId}` : "postMessage: the popup"
+      }
       intro="This window was opened by another window. It only accepts messages from that window."
       log={log}
       logTitle="What this window received"

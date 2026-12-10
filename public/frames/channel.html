@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Channel frame</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 10px;
+      }
+      .meta {
+        font-size: 12px;
+        opacity: 0.75;
+        margin: 0 0 6px;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 4px 10px;
+        margin: 2px 4px 2px 0;
+      }
+      h3 {
+        margin: 0 0 4px;
+      }
+      ul {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+        font-size: 12px;
+        opacity: 0.85;
+      }
+      #state {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h3 id="title"></h3>
+    <p class="meta">
+      Origin as this page sees it: <b id="o"></b>. Port:
+      <span id="state">none</span>
+    </p>
+    <div id="body"></div>
+    <div id="buttons"></div>
+    <ul id="log"></ul>
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var role = params.get("role") || "trusted";
+        var parentOrigin = null;
+        try {
+          parentOrigin = new URL(params.get("parent")).origin;
+        } catch (e) {}
+        var port = null;
+        var logEl = document.getElementById("log");
+        var bodyEl = document.getElementById("body");
+        var TITLES = {
+          trusted: "Trusted frame",
+          stranger: "Stranger frame",
+          a: "Cart widget",
+          b: "Recommendations widget",
+          rpc: "Calculator widget",
+        };
+        var SUGGEST = {
+          mug: "a matching saucer",
+          pen: "a bottle of ink",
+          notebook: "a bookmark",
+        };
+        document.getElementById("title").textContent = TITLES[role] || "Frame";
+        document.getElementById("o").textContent = location.origin;
+        function say(t) {
+          var li = document.createElement("li");
+          li.textContent = t;
+          logEl.insertBefore(li, logEl.firstChild);
+          while (logEl.children.length > 4) logEl.removeChild(logEl.lastChild);
+        }
+        function button(label, fn) {
+          var b = document.createElement("button");
+          b.textContent = label;
+          b.onclick = fn;
+          document.getElementById("buttons").appendChild(b);
+        }
+        function toParent(msg) {
+          if (!parentOrigin) {
+            say("No ?parent= in the address: nobody to send to");
+            return;
+          }
+          parent.postMessage(msg, parentOrigin);
+        }
+        function toPort(msg) {
+          if (!port) {
+            say("No port yet: nothing to send on");
+            return false;
+          }
+          port.postMessage(msg);
+          say("Sent over the port: " + msg.type);
+          return true;
+        }
+        function onPort(m) {
+          // Port messages carry no origin. Whoever holds the other end was chosen at the handshake.
+          var d = m.data;
+          if (!d) return;
+          if (
+            role === "b" &&
+            d.type === "added" &&
+            typeof d.item === "string"
+          ) {
+            bodyEl.textContent =
+              "Because you added a " +
+              d.item.slice(0, 20) +
+              ", you might like " +
+              (SUGGEST[d.item] || "something else") +
+              ".";
+            say("Received over the port: added " + d.item.slice(0, 20));
+          } else {
+            say("Received over the port: " + String(d.type).slice(0, 30));
+          }
+        }
+        if (role === "trusted") {
+          button("Send a command over the port", function () {
+            toPort({ type: "set-balance", value: 0 });
+          });
+          button("Send it over the window instead", function () {
+            toParent({ type: "set-balance", value: 0 });
+            say("Sent over the window: set-balance");
+          });
+        } else if (role === "stranger") {
+          bodyEl.textContent = "I was never given a port.";
+          button("Try to send a command", function () {
+            toParent({ type: "set-balance", value: 0 });
+            say("Sent over the window: set-balance");
+          });
+        } else if (role === "a") {
+          bodyEl.textContent = "Cart: empty";
+          var cart = [];
+          ["mug", "pen", "notebook"].forEach(function (item) {
+            button("Add a " + item, function () {
+              if (toPort({ type: "added", item: item })) {
+                cart.push(item);
+                bodyEl.textContent = "Cart: " + cart.join(", ");
+              }
+            });
+          });
+        } else if (role === "b") {
+          bodyEl.textContent = "No recommendations yet.";
+        } else if (role === "rpc") {
+          bodyEl.textContent =
+            "Ask me a sum. Each question brings its own reply port.";
+        }
+        function handleAsk(d, replyPort) {
+          var q = d.question;
+          if (
+            !q ||
+            typeof q.a !== "number" ||
+            typeof q.b !== "number" ||
+            !isFinite(q.a) ||
+            !isFinite(q.b) ||
+            (q.op !== "+" && q.op !== "\u00D7")
+          ) {
+            replyPort.close();
+            return;
+          }
+          var delay = Math.min(3000, Math.max(0, Number(q.delay) || 0));
+          say(
+            "Question " +
+              q.a +
+              " " +
+              q.op +
+              " " +
+              q.b +
+              ": answering in " +
+              delay +
+              " ms",
+          );
+          setTimeout(function () {
+            replyPort.postMessage({
+              answer: q.op === "+" ? q.a + q.b : q.a * q.b,
+            });
+            replyPort.close();
+          }, delay);
+        }
+        addEventListener("message", function (e) {
+          // The trust decision happens here, once: only the page that embeds us may hand over a port.
+          if (e.source !== parent || e.origin !== parentOrigin) return;
+          var d = e.data;
+          if (!d) return;
+          if (
+            d.type === "connect" &&
+            e.ports.length === 1 &&
+            !port &&
+            role !== "stranger" &&
+            role !== "rpc"
+          ) {
+            port = e.ports[0];
+            port.onmessage = onPort;
+            document.getElementById("state").textContent = "connected";
+            say("Received a port from the page: this is now a private line");
+          } else if (
+            d.type === "ask" &&
+            role === "rpc" &&
+            e.ports.length === 1
+          ) {
+            handleAsk(d, e.ports[0]);
+          }
+        });
+        toParent({ type: "ready", role: role });
+      })();
+    </script>
+  </body>
+</html>

@@ -16,3 +16,30 @@
 .pm-status {
   font-weight: 600;
 }
+.pm-popups {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  max-width: 40rem;
+}
+.pm-popups li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.pm-popups button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.15rem 0.6rem;
+}
+.pm-popups button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

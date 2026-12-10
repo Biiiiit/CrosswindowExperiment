@@ -4,20 +4,36 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const PATH = "/poc/post-message";
 const frame = (page: Page) => page.frameLocator('[data-testid="ping-frame"]');
 
+// The page looks for a second origin (127.0.0.1 locally). Wait until it has decided.
 async function openPage(context: BrowserContext): Promise<Page> {
   const page = await context.newPage();
   await page.goto(PATH);
-  await expect(page.getByTestId("open-popup")).toBeVisible();
+  await expect(page.getByTestId("partner-status")).not.toHaveText("checking");
   return page;
 }
 
-async function openPopup(context: BrowserContext, page: Page): Promise<Page> {
+const hasPartner = (page: Page) =>
+  page.getByTestId("open-popup-partner").isEnabled();
+
+async function openPopup(
+  context: BrowserContext,
+  page: Page,
+  kind: "open-popup" | "open-popup-partner",
+  connectedAfter: number,
+): Promise<Page> {
   const [popup] = await Promise.all([
     context.waitForEvent("page"),
-    page.getByTestId("open-popup").click(),
+    page.getByTestId(kind).click(),
   ]);
-  await expect(page.getByTestId("popup-status")).toHaveText("Connected");
+  await expect(page.getByTestId("connected-count")).toHaveText(
+    String(connectedAfter),
+  );
   return popup;
+}
+
+async function useSandbox(page: Page) {
+  const real = page.getByTestId("real-origin");
+  if (await real.count()) await real.uncheck();
 }
 
 async function sendBurst(page: Page, count: number, bytes: number) {
@@ -34,25 +50,82 @@ test.describe("window.postMessage", () => {
     context,
   }) => {
     const page = await openPage(context);
-    const popup = await openPopup(context, page);
+    const popup = await openPopup(context, page, "open-popup", 1);
 
     await page.getByTestId("text-input").fill("hello popup");
     await page.getByTestId("send-text").click();
     await expect(popup.getByTestId("ex-log")).toContainText("hello popup");
-    await expect(page.getByTestId("pm-log")).toContainText("ack");
+    await expect(page.getByTestId("pm-log")).toContainText("ack from popup #1");
 
     await popup.getByTestId("popup-text").fill("hello page");
     await popup.getByTestId("popup-send").click();
     await expect(page.getByTestId("pm-log")).toContainText(
-      "text from the popup: hello page",
+      "text from popup #1: hello page",
     );
+  });
+
+  test("with two popups, a message reaches only the popup it is sent to", async ({
+    context,
+  }) => {
+    const page = await openPage(context);
+    const first = await openPopup(context, page, "open-popup", 1);
+    const second = await openPopup(context, page, "open-popup", 2);
+
+    await page.getByTestId("text-input").fill("only for the first");
+    await page
+      .getByTestId("popup-row")
+      .nth(0)
+      .getByTestId("send-to-popup")
+      .click();
+    await expect(first.getByTestId("ex-log")).toContainText(
+      "only for the first",
+    );
+    await expect(page.getByTestId("pm-log")).toContainText("ack from popup #1");
+    await expect(second.getByTestId("ex-log")).not.toContainText(
+      "only for the first",
+    );
+
+    await page.getByTestId("text-input").fill("for everyone");
+    await page.getByTestId("send-text").click();
+    await expect(first.getByTestId("ex-log")).toContainText("for everyone");
+    await expect(second.getByTestId("ex-log")).toContainText("for everyone");
   });
 
   test("a sandboxed frame has the opaque origin null", async ({ page }) => {
     await page.goto(PATH);
+    await expect(
+      page.getByTestId("real-origin").or(page.getByTestId("no-partner")),
+    ).toBeVisible();
+    await useSandbox(page);
     await expect(frame(page).locator("#o")).toHaveText("null");
     await page.getByTestId("ping").click();
     await expect(page.getByTestId("pm-log")).toContainText(
+      "the browser says null",
+    );
+    await expect(frame(page).locator("#log")).toContainText(
+      "Received ping from the page",
+    );
+  });
+
+  test("a frame from a real second origin reports that origin", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    await expect(
+      page.getByTestId("real-origin").or(page.getByTestId("no-partner")),
+    ).toBeVisible();
+    test.skip(
+      (await page.getByTestId("real-origin").count()) === 0,
+      "no second origin available",
+    );
+    await expect(page.getByTestId("real-origin")).toBeChecked();
+    await expect(frame(page).locator("#o")).toHaveText(
+      /^https?:\/\/(127\.0\.0\.1|[^/]+)/,
+    );
+    await expect(frame(page).locator("#o")).not.toHaveText("null");
+    await page.getByTestId("ping").click();
+    await expect(page.getByTestId("pm-log")).toContainText("pong");
+    await expect(page.getByTestId("pm-log")).not.toContainText(
       "the browser says null",
     );
   });
@@ -61,12 +134,16 @@ test.describe("window.postMessage", () => {
     page,
   }) => {
     await page.goto(PATH);
+    await expect(
+      page.getByTestId("real-origin").or(page.getByTestId("no-partner")),
+    ).toBeVisible();
     await expect(page.getByTestId("balance")).toHaveText("100");
 
     await frame(page).getByRole("button").click();
     await expect(page.getByTestId("pm-log")).toContainText(
-      'set-balance from origin "null"',
+      "set-balance from origin",
     );
+    await expect(page.getByTestId("pm-log")).toContainText("Rejected");
     await expect(page.getByTestId("balance")).toHaveText("100");
 
     await page.getByTestId("check-origin").uncheck();
@@ -74,11 +151,11 @@ test.describe("window.postMessage", () => {
     await expect(page.getByTestId("balance")).toHaveText("0");
   });
 
-  test("delivers 1,000 messages to the popup, complete and in order", async ({
+  test("delivers 1,000 messages to a same-origin popup, complete and in order", async ({
     context,
   }) => {
     const page = await openPage(context);
-    await openPopup(context, page);
+    await openPopup(context, page, "open-popup", 1);
 
     await sendBurst(page, 1000, 1024);
     const row = reportRow(page);
@@ -89,18 +166,13 @@ test.describe("window.postMessage", () => {
     await expect(row).toHaveAttribute("data-duplicates", "0");
   });
 
-  test("works across origins (localhost to 127.0.0.1)", async ({
+  test("delivers messages to a popup on a second origin", async ({
     context,
-    baseURL,
   }) => {
-    test.skip(
-      !baseURL?.includes("localhost"),
-      "needs the dev server on localhost",
-    );
     const page = await openPage(context);
-    await page.getByTestId("cross-origin").check();
-    const popup = await openPopup(context, page);
-    expect(new URL(popup.url()).hostname).toBe("127.0.0.1");
+    test.skip(!(await hasPartner(page)), "no second origin available");
+    const popup = await openPopup(context, page, "open-popup-partner", 1);
+    expect(new URL(popup.url()).origin).not.toBe(new URL(page.url()).origin);
 
     await sendBurst(page, 200, 1024);
     await expect(reportRow(page)).toHaveAttribute("data-received", "200", {
@@ -113,7 +185,7 @@ test.describe("window.postMessage", () => {
     context,
   }, testInfo) => {
     const page = await openPage(context);
-    await openPopup(context, page);
+    await openPopup(context, page, "open-popup", 1);
 
     const results: {
       bytes: number;

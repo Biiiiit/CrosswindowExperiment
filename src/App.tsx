@@ -11,6 +11,11 @@ import NewVersionExample from "./examples/NewVersionExample";
 import WebshopExample from "./examples/WebshopExample";
 import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
 import PostMessagePoc from "./pages/PostMessagePoc";
+import MessageChannelPoc from "./pages/MessageChannelPoc";
+import ChannelPopup from "./examples/ChannelPopup";
+import IntroduceExample from "./examples/IntroduceExample";
+import RequestResponseExample from "./examples/RequestResponseExample";
+import WorkerExample from "./examples/WorkerExample";
 import Home from "./pages/Home";
 import PocPlaceholder from "./pages/PocPlaceholder";
 import Research from "./pages/Research";
@@ -71,6 +76,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/research" element={<Research />} />
         <Route path="/poc/post-message" element={<PostMessagePoc />} />
+        <Route path="/poc/message-channel" element={<MessageChannelPoc />} />
         <Route
           path="/poc/broadcast-channel"
           element={<BroadcastChannelPoc />}
@@ -91,6 +97,13 @@ export default function App() {
       <Route path="/examples/login-provider" element={<LoginProvider />} />
       <Route path="/examples/payment" element={<PaymentExample />} />
       <Route path="/examples/embed" element={<EmbedExample />} />
+      <Route path="/examples/channel-popup" element={<ChannelPopup />} />
+      <Route path="/examples/introduce" element={<IntroduceExample />} />
+      <Route
+        path="/examples/request-response"
+        element={<RequestResponseExample />}
+      />
+      <Route path="/examples/worker" element={<WorkerExample />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

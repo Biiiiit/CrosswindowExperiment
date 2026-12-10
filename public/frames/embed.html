@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>FAQ widget</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 10px;
+      }
+      .meta {
+        font-size: 12px;
+        opacity: 0.75;
+        margin: 0 0 8px;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 4px 10px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      label {
+        display: block;
+        margin: 6px 0;
+      }
+      h3 {
+        margin: 0 0 6px;
+      }
+      ul {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        font-size: 12px;
+        opacity: 0.85;
+      }
+      body.dark {
+        background: #1f2937;
+        color: #f3f4f6;
+      }
+      body.light {
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="meta">Widget page. Its origin, as it sees it: <b id="o"></b></p>
+    <h3 id="hello">Hello!</h3>
+    <p>
+      <b>Where is my order?</b> You can follow it with the link in your
+      confirmation email.
+    </p>
+    <div id="more" hidden>
+      <p>
+        <b>Can I change my address?</b> Yes, until the order has been packed.
+      </p>
+      <p><b>How do I return an item?</b> Use the return form within 30 days.</p>
+    </div>
+    <button id="t">Show more</button> <button id="q">Ask a question</button>
+    <ul id="log"></ul>
+    <script>
+      (function () {
+        var parentOrigin = null;
+        try {
+          parentOrigin = new URL(
+            new URLSearchParams(location.search).get("parent"),
+          ).origin;
+        } catch (e) {}
+        var logEl = document.getElementById("log");
+        function say(t) {
+          var li = document.createElement("li");
+          li.textContent = t;
+          logEl.insertBefore(li, logEl.firstChild);
+          while (logEl.children.length > 4) logEl.removeChild(logEl.lastChild);
+        }
+        function send(msg) {
+          if (!parentOrigin) {
+            say("No ?parent= in the address: nobody to send to");
+            return;
+          }
+          parent.postMessage(msg, parentOrigin);
+          say("Sent " + msg.type);
+        }
+        function report() {
+          send({
+            type: "resize",
+            height: Math.ceil(document.body.getBoundingClientRect().height),
+          });
+        }
+        document.getElementById("o").textContent = location.origin;
+        document.getElementById("t").onclick = function () {
+          var more = document.getElementById("more");
+          more.hidden = !more.hidden;
+          this.textContent = more.hidden ? "Show more" : "Show less";
+        };
+        document.getElementById("q").onclick = function () {
+          send({ type: "question", text: "Do you ship abroad?" });
+        };
+        addEventListener("message", function (e) {
+          if (e.source !== parent || e.origin !== parentOrigin) return;
+          var d = e.data;
+          if (!d) return;
+          if (
+            d.type === "visitor" &&
+            typeof d.name === "string" &&
+            d.name.trim() &&
+            d.name.length <= 40
+          ) {
+            document.getElementById("hello").textContent =
+              "Hello, " + d.name.trim() + "!"; // textContent, never innerHTML
+            say("Received from the page: visitor = " + d.name.trim());
+          } else if (
+            d.type === "theme" &&
+            (d.value === "dark" || d.value === "light")
+          ) {
+            document.body.className = d.value;
+            say("Received from the page: theme = " + d.value);
+          }
+        });
+        if (window.ResizeObserver)
+          new ResizeObserver(report).observe(document.body);
+        send({ type: "ready" });
+      })();
+    </script>
+  </body>
+</html>

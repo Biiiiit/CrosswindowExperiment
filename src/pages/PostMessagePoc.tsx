@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { LogList } from "../examples/ExampleFrame";
-import { PING_FRAME } from "../examples/frameDocs";
-import { openPopupAt, openPopup } from "../examples/openPopup";
+import { openPopup, openPopupAt } from "../examples/openPopup";
+import { OriginSwitch, frameInfo, usePartner } from "../examples/Partner";
 import { usePmLog } from "../examples/pmLog";
 import "./broadcast-channel-poc.css";
 import "./post-message-poc.css";
@@ -40,13 +40,13 @@ const EXAMPLES = [
     id: "payment",
     path: "/examples/payment",
     title: "An embedded payment form",
-    text: "A shop shows a card form that is served by the payment provider inside an iframe. The shop never sees the card number. It only receives a token through a message.",
+    text: "A shop shows a card form that is a page of the payment provider, inside an iframe. The shop tells the form the amount. The form gives the shop a token and never the card number.",
   },
   {
     id: "embed",
     path: "/examples/embed",
-    title: "An embedded widget that resizes itself",
-    text: "A widget on someone else's website tells its host page how tall it is, so the page can fit the frame around it. The page can also send settings, such as a theme, back to the widget.",
+    title: "An embedded widget on a page",
+    text: "A widget from another website sits inside a page. The page sets the visitor name and the theme. The widget reports how tall it is and which questions visitors ask.",
   },
 ];
 
@@ -85,67 +85,104 @@ function asStats(x: unknown): Stats | null {
 
 const fmt = (v: number | null) => (v === null ? "-" : v.toFixed(2));
 
+interface PopupInfo {
+  id: number;
+  origin: string;
+  ready: boolean;
+  closed: boolean;
+}
+
 export default function PostMessagePoc() {
   const { log, add } = usePmLog();
-  const isLocalhost = window.location.hostname === "localhost";
-  const [crossOrigin, setCrossOrigin] = useState(false);
-  const [popupReady, setPopupReady] = useState(false);
+  const partner = usePartner();
+  const [useReal, setUseReal] = useState(true);
+  const frame = frameInfo(
+    "ping.html",
+    partner.partner,
+    useReal && partner.partner !== null,
+  );
+
+  const [popups, setPopups] = useState<PopupInfo[]>([]);
   const [text, setText] = useState("hello popup");
   const [balance, setBalance] = useState(100);
   const [checkOrigin, setCheckOrigin] = useState(true);
   const [count, setCount] = useState(1000);
   const [bytes, setBytes] = useState(1024);
+  const [targetId, setTargetId] = useState<number | null>(null);
   const [lastSend, setLastSend] = useState<{
     count: number;
     bytes: number;
     ms: number;
+    to: number;
   } | null>(null);
-  const [report, setReport] = useState<Stats | null>(null);
+  const [report, setReport] = useState<{ from: number; stats: Stats } | null>(
+    null,
+  );
 
-  const popupRef = useRef<Window | null>(null);
-  const popupOrigin = useRef(window.location.origin);
+  // One reference per popup: postMessage can only reach a window you hold a reference to.
+  const wins = useRef(new Map<number, Window>());
+  const nextId = useRef(1);
+  const popupsRef = useRef(popups);
+  popupsRef.current = popups;
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
   const checkRef = useRef(true);
   checkRef.current = checkOrigin;
   const runId = useRef("");
 
+  const connected = popups.filter((p) => p.ready && !p.closed);
+  const target = connected.find((p) => p.id === targetId) ?? connected[0];
+
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      const fromPopup =
-        popupRef.current !== null && e.source === popupRef.current;
+      let popup: PopupInfo | undefined;
+      for (const [id, w] of wins.current)
+        if (e.source === w) popup = popupsRef.current.find((p) => p.id === id);
       const fromFrame =
         iframeRef.current?.contentWindow != null &&
         e.source === iframeRef.current.contentWindow;
-      if (!fromPopup && !fromFrame) return; // some other window or tool: not part of this demo
+      if (!popup && !fromFrame) return; // some other window or tool: not part of this demo
       const d = e.data as Record<string, unknown> | null;
       if (!d || typeof d !== "object" || typeof d.type !== "string") {
         add("rejected", "a message without a type");
         return;
       }
 
-      if (fromPopup) {
-        if (e.origin !== popupOrigin.current) {
+      if (popup) {
+        if (e.origin !== popup.origin) {
           add(
             "rejected",
-            `${d.type} from origin "${e.origin}" (expected ${popupOrigin.current})`,
+            `${d.type} from popup #${popup.id} with origin "${e.origin}" (expected ${popup.origin})`,
           );
           return;
         }
+        const id = popup.id;
         if (d.type === "ready") {
-          setPopupReady(true);
-          add("received", `ready (origin ${e.origin})`);
+          setPopups((prev) =>
+            prev.map((p) => (p.id === id ? { ...p, ready: true } : p)),
+          );
+          add("received", `ready from popup #${id} (origin ${e.origin})`);
         } else if (d.type === "ack" && typeof d.text === "string") {
-          add("received", `ack: the popup received "${d.text}"`);
+          add("received", `ack from popup #${id}: it received "${d.text}"`);
         } else if (d.type === "text" && typeof d.text === "string") {
-          add("received", `text from the popup: ${d.text}`);
+          add("received", `text from popup #${id}: ${d.text}`);
         } else if (d.type === "report" && d.runId === runId.current) {
-          setReport(asStats(d.stats));
+          const stats = asStats(d.stats);
+          if (stats) setReport({ from: id, stats });
         }
         return;
       }
 
-      // From the sandboxed frame. Its origin is "null", so it can never match our own origin.
+      // From the frame.
       if (d.type === "pong") {
+        if (e.origin !== frameRef.current.expectedOrigin) {
+          add(
+            "rejected",
+            `pong from origin "${e.origin}" (expected ${frameRef.current.expectedOrigin})`,
+          );
+          return;
+        }
         add(
           "received",
           `pong. The frame says its origin is ${String(d.frameOrigin)}, the browser says ${e.origin}`,
@@ -167,10 +204,16 @@ export default function PostMessagePoc() {
     };
     window.addEventListener("message", onMessage);
     const poll = setInterval(() => {
-      if (popupRef.current?.closed) {
-        popupRef.current = null;
-        setPopupReady(false);
-      }
+      const gone = [...wins.current]
+        .filter(([, w]) => w.closed)
+        .map(([id]) => id);
+      if (gone.length === 0) return;
+      gone.forEach((id) => wins.current.delete(id));
+      setPopups((prev) =>
+        prev.map((p) =>
+          gone.includes(p.id) ? { ...p, ready: false, closed: true } : p,
+        ),
+      );
     }, 1000);
     return () => {
       window.removeEventListener("message", onMessage);
@@ -178,53 +221,70 @@ export default function PostMessagePoc() {
     };
   }, [add]);
 
-  function openReceiver() {
-    const origin = crossOrigin
-      ? window.location.origin.replace("localhost", "127.0.0.1")
-      : window.location.origin;
-    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-    popupOrigin.current = origin;
-    setPopupReady(false);
-    setReport(null);
-    const q = encodeURIComponent(window.location.origin);
-    popupRef.current = openPopupAt(
-      `${origin}${base}/examples/postmessage-popup?parent=${q}`,
-      0,
-    );
-    add("sent", `opened the popup at ${origin}`);
+  function openReceiver(kind: "same" | "second") {
+    const id = nextId.current++;
+    const q = `?parent=${encodeURIComponent(window.location.origin)}&id=${id}`;
+    let origin = window.location.origin;
+    let w: Window | null;
+    if (kind === "second" && partner.partner) {
+      origin = partner.partner.origin;
+      w = openPopupAt(
+        partner.partner.pageUrl("/examples/postmessage-popup") + q,
+        id - 1,
+      );
+    } else {
+      w = openPopup(`/examples/postmessage-popup${q}`, id - 1);
+    }
+    if (w) wins.current.set(id, w);
+    setPopups((prev) => [...prev, { id, origin, ready: false, closed: false }]);
+    add("sent", `opened popup #${id} at ${origin}`);
   }
 
-  function toPopup(msg: unknown): boolean {
-    const w = popupRef.current;
-    if (!w || w.closed) {
-      add("rejected", "no popup is open");
-      return false;
-    }
-    w.postMessage(msg, popupOrigin.current); // targetOrigin: only a window at this origin may receive it
+  function postTo(id: number, msg: unknown): boolean {
+    const w = wins.current.get(id);
+    const info = popupsRef.current.find((p) => p.id === id);
+    if (!w || w.closed || !info) return false;
+    w.postMessage(msg, info.origin); // targetOrigin: only a window at this origin may receive it
     return true;
   }
 
-  function sendText() {
-    if (toPopup({ type: "text", text })) add("sent", `text: ${text}`);
+  function sendTo(id: number) {
+    if (postTo(id, { type: "text", text }))
+      add("sent", `text to popup #${id}: ${text}`);
+    else add("rejected", `popup #${id} is not open`);
+  }
+
+  function sendToAll() {
+    // There is no broadcast: the page has to send to every window it holds a reference to.
+    const ids = connected
+      .map((p) => p.id)
+      .filter((id) => postTo(id, { type: "text", text }));
+    if (ids.length === 0) add("rejected", "no popup is connected");
+    else
+      add(
+        "sent",
+        `text to popups ${ids.map((i) => "#" + i).join(", ")}: ${text}`,
+      );
   }
 
   function pingFrame() {
-    iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*");
-    add(
-      "sent",
-      'ping to the frame (targetOrigin "*", because the frame has no real origin)',
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: "ping" },
+      frame.targetOrigin,
     );
+    add("sent", `ping to the frame (targetOrigin "${frame.targetOrigin}")`);
   }
 
   const tooBig = count * bytes > MAX_VOLUME;
 
   function sendBurst() {
+    if (!target) return;
     runId.current = Date.now().toString(36);
     const payload = "x".repeat(bytes);
     const t0 = performance.now();
     for (let seq = 0; seq < count; seq++) {
       if (
-        !toPopup({
+        !postTo(target.id, {
           type: "burst",
           runId: runId.current,
           seq,
@@ -236,10 +296,19 @@ export default function PostMessagePoc() {
         return;
     }
     const ms = performance.now() - t0;
-    toPopup({ type: "end", runId: runId.current, total: count });
+    postTo(target.id, { type: "end", runId: runId.current, total: count });
     setReport(null);
-    setLastSend({ count, bytes, ms });
+    setLastSend({ count, bytes, ms, to: target.id });
   }
+
+  const partnerNote =
+    partner.status === "ready" && partner.partner
+      ? partner.partner.kind === "loopback"
+        ? "127.0.0.1 (the same server under another name, which is another origin)"
+        : partner.partner.origin
+      : partner.status === "checking"
+        ? "checking..."
+        : "not available";
 
   return (
     <>
@@ -271,6 +340,10 @@ export default function PostMessagePoc() {
           this test bench that is made for it.
         </li>
         <li>
+          <strong>One at a time:</strong> a message goes to one window. To reach
+          several, send to each of them.
+        </li>
+        <li>
           <strong>What is kept:</strong> nothing. There is no confirmation and
           no queue for a window that is closed.
         </li>
@@ -290,31 +363,59 @@ export default function PostMessagePoc() {
       </details>
 
       <h2>Try it</h2>
-      <h3>1. A popup window</h3>
-      <p className="bc-text">
-        Open a popup. It tells this page that it is ready, and from then on the
-        two windows can talk. Messages from other windows are rejected.
+      <p className="bc-note">
+        Second origin:{" "}
+        <strong data-testid="partner-status">{partner.status}</strong> (
+        {partnerNote})
       </p>
-      {isLocalhost && (
-        <label className="bc-note">
-          <input
-            type="checkbox"
-            checked={crossOrigin}
-            onChange={(e) => setCrossOrigin(e.target.checked)}
-            data-testid="cross-origin"
-          />{" "}
-          Open the popup on a different origin (127.0.0.1). Start the dev server
-          with <code>npm run dev -- --host</code> first.
-        </label>
-      )}
+
+      <h3>1. Popup windows</h3>
+      <p className="bc-text">
+        Open one or more popups. Each tells this page that it is ready. A
+        message goes only to the popup you pick, or to each popup in turn with
+        "Send to all". A popup on a second origin is a different website as far
+        as the browser is concerned.
+      </p>
       <div className="bc-controls">
-        <button onClick={openReceiver} data-testid="open-popup">
-          Open popup
+        <button onClick={() => openReceiver("same")} data-testid="open-popup">
+          Open popup (same origin)
         </button>
-        <span className="pm-status" data-testid="popup-status">
-          {popupReady ? "Connected" : "No popup connected"}
+        <button
+          onClick={() => openReceiver("second")}
+          disabled={!partner.partner}
+          data-testid="open-popup-partner"
+        >
+          Open popup (second origin)
+        </button>
+        <span className="pm-status">
+          <span data-testid="connected-count">{connected.length}</span>{" "}
+          connected
         </span>
       </div>
+      <ul className="pm-popups" data-testid="popup-list">
+        {popups.length === 0 && <li className="bc-note">No popups yet.</li>}
+        {popups.map((p) => (
+          <li key={p.id} data-testid="popup-row">
+            <strong>Popup #{p.id}</strong>
+            <span className="bc-note">
+              {p.origin === window.location.origin
+                ? "same origin"
+                : "second origin"}
+              , {p.origin}
+            </span>
+            <span data-testid="popup-state">
+              {p.closed ? "Closed" : p.ready ? "Connected" : "Connecting..."}
+            </span>
+            <button
+              onClick={() => sendTo(p.id)}
+              disabled={!p.ready || p.closed}
+              data-testid="send-to-popup"
+            >
+              Send to this popup
+            </button>
+          </li>
+        ))}
+      </ul>
       <div className="bc-controls">
         <label>
           Message
@@ -326,25 +427,27 @@ export default function PostMessagePoc() {
           />
         </label>
         <button
-          onClick={sendText}
-          disabled={!popupReady}
+          onClick={sendToAll}
+          disabled={connected.length === 0}
           data-testid="send-text"
         >
-          Send to the popup
+          Send to all popups
         </button>
       </div>
 
       <h3>2. A frame from another origin</h3>
       <p className="bc-text">
-        The box below is an iframe that the browser treats as a different
-        origin: its origin is the string "null". Press the button and compare
-        what the frame says about itself with what the browser reports.
+        The box below is an iframe with a page of another origin. Press the
+        button and compare what the frame says about itself with what the
+        browser reports. The frame also keeps its own log.
       </p>
+      <OriginSwitch state={partner} checked={useReal} onChange={setUseReal} />
       <iframe
+        key={frame.src}
         ref={iframeRef}
-        sandbox="allow-scripts"
-        srcDoc={PING_FRAME}
-        title="Sandboxed frame"
+        src={frame.src}
+        sandbox={frame.sandbox}
+        title="Frame from another origin"
         className="pm-frame"
         data-testid="ping-frame"
       />
@@ -389,8 +492,9 @@ export default function PostMessagePoc() {
 
       <h2>What it is used for</h2>
       <p className="bc-text">
-        Each example opens in its own small window and shows what is sent,
-        received or rejected.
+        Each example opens in its own small window. In each, two pages of
+        different origins talk to each other, and both sides show what they send
+        and receive.
       </p>
       {EXAMPLES.map((e, i) => (
         <div key={e.id}>
@@ -410,11 +514,32 @@ export default function PostMessagePoc() {
       <h2>Measure it</h2>
       <p className="bc-text">
         Is every message delivered, in the right order, and how long does it
-        take? Open the popup above, then send many messages at once. The popup
-        checks what it received and reports back. With the "different origin"
-        option on, you measure messages that cross an origin boundary.
+        take? Open a popup above, then send many messages at once to it. The
+        popup checks what it received and reports back. Pick a popup on a second
+        origin to measure messages that cross an origin boundary.
       </p>
       <div className="bc-controls">
+        <label>
+          Send to
+          <select
+            value={target?.id ?? ""}
+            onChange={(e) => setTargetId(Number(e.target.value))}
+            data-testid="burst-target"
+          >
+            {connected.length === 0 && (
+              <option value="">no popup connected</option>
+            )}
+            {connected.map((p) => (
+              <option key={p.id} value={p.id}>
+                Popup #{p.id} (
+                {p.origin === window.location.origin
+                  ? "same origin"
+                  : "second origin"}
+                )
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Messages
           <input
@@ -446,7 +571,7 @@ export default function PostMessagePoc() {
         </label>
         <button
           onClick={sendBurst}
-          disabled={tooBig || !popupReady}
+          disabled={tooBig || !target}
           data-testid="send-burst"
         >
           Send burst
@@ -460,9 +585,9 @@ export default function PostMessagePoc() {
       )}
       {lastSend && (
         <p className="bc-note">
-          Sent {lastSend.count} messages of {lastSend.bytes} bytes in{" "}
-          {lastSend.ms.toFixed(1)} ms. The popup reports about half a second
-          after the last message.
+          Sent {lastSend.count} messages of {lastSend.bytes} bytes to popup #
+          {lastSend.to} in {lastSend.ms.toFixed(1)} ms. The popup reports about
+          half a second after the last message.
         </p>
       )}
       <div className="bc-scroll" data-testid="report">
@@ -470,6 +595,7 @@ export default function PostMessagePoc() {
           <table className="index">
             <thead>
               <tr>
+                <th>Popup</th>
                 <th>Received</th>
                 <th>Missing</th>
                 <th>Out of order</th>
@@ -484,25 +610,26 @@ export default function PostMessagePoc() {
             <tbody>
               <tr
                 data-testid="report-row"
-                data-received={report.received}
-                data-total={report.total}
-                data-missing={report.missing}
-                data-out-of-order={report.outOfOrder}
-                data-duplicates={report.duplicates}
-                data-avg-ms={report.avgMs ?? ""}
-                data-p95-ms={report.p95Ms ?? ""}
+                data-received={report.stats.received}
+                data-total={report.stats.total}
+                data-missing={report.stats.missing}
+                data-out-of-order={report.stats.outOfOrder}
+                data-duplicates={report.stats.duplicates}
+                data-avg-ms={report.stats.avgMs ?? ""}
+                data-p95-ms={report.stats.p95Ms ?? ""}
               >
+                <td>#{report.from}</td>
                 <td>
-                  {report.received} / {report.total}
+                  {report.stats.received} / {report.stats.total}
                 </td>
-                <td>{report.missing}</td>
-                <td>{report.outOfOrder}</td>
-                <td>{report.duplicates}</td>
-                <td>{fmt(report.minMs)}</td>
-                <td>{fmt(report.avgMs)}</td>
-                <td>{fmt(report.p95Ms)}</td>
-                <td>{fmt(report.maxMs)}</td>
-                <td>{report.visibility}</td>
+                <td>{report.stats.missing}</td>
+                <td>{report.stats.outOfOrder}</td>
+                <td>{report.stats.duplicates}</td>
+                <td>{fmt(report.stats.minMs)}</td>
+                <td>{fmt(report.stats.avgMs)}</td>
+                <td>{fmt(report.stats.p95Ms)}</td>
+                <td>{fmt(report.stats.maxMs)}</td>
+                <td>{report.stats.visibility}</td>
               </tr>
             </tbody>
           </table>

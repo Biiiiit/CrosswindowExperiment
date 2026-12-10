@@ -61,6 +61,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          # Optional: a second deployment of this site, used as a real second origin.
+          VITE_PARTNER_URL: ${{ vars.PARTNER_URL }}
           # Project sites live under /<repository-name>/. A repository named
           # <user>.github.io is a user site and lives at the root.
           BASE_PATH: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}

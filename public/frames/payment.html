@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Payment form</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 10px;
+      }
+      .meta {
+        font-size: 12px;
+        opacity: 0.75;
+        margin: 0 0 8px;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 4px 10px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      label {
+        display: block;
+        margin: 6px 0;
+      }
+      h3 {
+        margin: 0 0 6px;
+      }
+      ul {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        font-size: 12px;
+        opacity: 0.85;
+      }
+      body.dark {
+        background: #1f2937;
+        color: #f3f4f6;
+      }
+      body.light {
+        background: #fff;
+        color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="meta">
+      Payment provider page. Its origin, as it sees it: <b id="o"></b>
+    </p>
+    <label
+      >Card number<input id="n" inputmode="numeric" value="4242 4242 4242 4242"
+    /></label>
+    <button id="pay" disabled>Waiting for the shop...</button>
+    <ul id="log"></ul>
+    <script>
+      (function () {
+        var parentOrigin = null;
+        try {
+          parentOrigin = new URL(
+            new URLSearchParams(location.search).get("parent"),
+          ).origin;
+        } catch (e) {}
+        var amount = null;
+        var pay = document.getElementById("pay");
+        var logEl = document.getElementById("log");
+        function say(t) {
+          var li = document.createElement("li");
+          li.textContent = t;
+          logEl.insertBefore(li, logEl.firstChild);
+          while (logEl.children.length > 4) logEl.removeChild(logEl.lastChild);
+        }
+        function send(msg) {
+          if (!parentOrigin) {
+            say("No ?parent= in the address: nobody to send to");
+            return;
+          }
+          parent.postMessage(msg, parentOrigin);
+          say("Sent " + msg.type);
+        }
+        document.getElementById("o").textContent = location.origin;
+        addEventListener("message", function (e) {
+          if (e.source !== parent || e.origin !== parentOrigin) return;
+          var d = e.data;
+          // The amount comes from the shop, so this page cannot show a price until the shop says so.
+          if (
+            d &&
+            d.type === "amount" &&
+            d.currency === "EUR" &&
+            typeof d.value === "number" &&
+            isFinite(d.value) &&
+            d.value >= 0 &&
+            d.value < 100000
+          ) {
+            amount = d.value;
+            pay.disabled = false;
+            pay.textContent = "Pay \u20AC" + amount.toFixed(2);
+            say("Received from the shop: amount = " + amount.toFixed(2));
+          }
+        });
+        pay.onclick = function () {
+          var digits = document.getElementById("n").value.replace(/\D/g, "");
+          send({
+            type: "payment-token",
+            token: "tok_" + Math.random().toString(36).slice(2, 10),
+            last4: digits.slice(-4),
+            amount: amount,
+          });
+        };
+        send({ type: "ready" });
+      })();
+    </script>
+  </body>
+</html>
