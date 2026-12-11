@@ -42,6 +42,7 @@ test.describe("Use case examples", () => {
 
     await a.getByTestId("add-mug").click();
     await a.getByTestId("add-mug").click();
+    await expect(a.getByTestId("cart-count")).toHaveText("2");
     await expect(b.getByTestId("cart-count")).toHaveText("2");
     await expect(b.getByTestId("ex-log-entry").first()).toContainText(
       "state-changed",

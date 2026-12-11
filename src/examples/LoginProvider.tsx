@@ -25,7 +25,7 @@ export default function LoginProvider() {
       : { type: "login-error" };
     window.opener?.postMessage(msg, target); // targetOrigin: only that origin may receive it
     add("sent", `${msg.type} to ${target}`);
-    window.close();
+    window.setTimeout(() => window.close(), 100);
   }
 
   return (

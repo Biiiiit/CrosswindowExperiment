@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ExampleFrame } from "./ExampleFrame";
 import { useExampleChannel } from "./useExampleChannel";
 
@@ -15,6 +15,19 @@ interface Shop {
   inclVat: boolean;
 }
 const EMPTY: Shop = { cart: {}, inclVat: true };
+
+function isShop(value: unknown): value is Shop {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  const cart = candidate.cart;
+  return (
+    typeof candidate.inclVat === "boolean" &&
+    typeof cart === "object" &&
+    cart !== null &&
+    !Array.isArray(cart) &&
+    Object.values(cart).every((qty) => typeof qty === "number" && qty > 0)
+  );
+}
 
 function load(): Shop {
   try {
@@ -45,15 +58,19 @@ function save(shop: Shop) {
 
 export default function WebshopExample() {
   const [shop, setShop] = useState<Shop>(load);
+  const shopRef = useRef(shop);
   const { tabId, send, log } = useExampleChannel("example-webshop", (msg) => {
-    // Another tab changed the cart or a setting: read the saved state again.
-    if (msg.kind === "state-changed") setShop(load());
+    if (msg.kind === "state-changed" && isShop(msg.data)) {
+      shopRef.current = msg.data;
+      setShop(msg.data);
+    }
   });
 
   function update(next: Shop) {
+    shopRef.current = next;
     save(next);
     setShop(next);
-    send("state-changed");
+    send("state-changed", next);
   }
 
   const price = (p: number) => (shop.inclVat ? p : p / 1.21).toFixed(2);
@@ -76,7 +93,9 @@ export default function WebshopExample() {
           type="checkbox"
           checked={shop.inclVat}
           data-testid="vat-toggle"
-          onChange={(e) => update({ ...shop, inclVat: e.target.checked })}
+          onChange={(e) =>
+            update({ ...shopRef.current, inclVat: e.target.checked })
+          }
         />{" "}
         Show prices including VAT
       </label>
@@ -91,8 +110,11 @@ export default function WebshopExample() {
             <button
               onClick={() =>
                 update({
-                  ...shop,
-                  cart: { ...shop.cart, [p.id]: (shop.cart[p.id] ?? 0) + 1 },
+                  ...shopRef.current,
+                  cart: {
+                    ...shopRef.current.cart,
+                    [p.id]: (shopRef.current.cart[p.id] ?? 0) + 1,
+                  },
                 })
               }
               data-testid={`add-${p.id}`}
@@ -113,9 +135,9 @@ export default function WebshopExample() {
             </span>
             <button
               onClick={() => {
-                const cart = { ...shop.cart };
+                const cart = { ...shopRef.current.cart };
                 delete cart[p.id];
-                update({ ...shop, cart });
+                update({ ...shopRef.current, cart });
               }}
               data-testid={`remove-${p.id}`}
             >

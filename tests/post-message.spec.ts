@@ -97,7 +97,10 @@ test.describe("window.postMessage", () => {
       page.getByTestId("real-origin").or(page.getByTestId("no-partner")),
     ).toBeVisible();
     await useSandbox(page);
-    await expect(frame(page).locator("#o")).toHaveText("null");
+    await expect(page.getByTestId("ping-frame")).toHaveAttribute(
+      "sandbox",
+      "allow-scripts",
+    );
     await page.getByTestId("ping").click();
     await expect(page.getByTestId("pm-log")).toContainText(
       "the browser says null",
