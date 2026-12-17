@@ -12,6 +12,10 @@ import WebshopExample from "./examples/WebshopExample";
 import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
 import PostMessagePoc from "./pages/PostMessagePoc";
 import MessageChannelPoc from "./pages/MessageChannelPoc";
+import StorageEventPoc from "./pages/StorageEventPoc";
+import StorageAccountExample from "./examples/StorageAccountExample";
+import StorageSettingsExample from "./examples/StorageSettingsExample";
+import StorageRefreshExample from "./examples/StorageRefreshExample";
 import ChannelPopup from "./examples/ChannelPopup";
 import IntroduceExample from "./examples/IntroduceExample";
 import RequestResponseExample from "./examples/RequestResponseExample";
@@ -32,11 +36,6 @@ function Nav() {
       <NavLink to="/" end className="nav-home">
         Test bench
       </NavLink>
-      <ul>
-        <li>
-          <NavLink to="/research">Research</NavLink>
-        </li>
-      </ul>
       <NavLink to="/research" className="nav-home">
         Research
       </NavLink>
@@ -81,6 +80,7 @@ export default function App() {
           path="/poc/broadcast-channel"
           element={<BroadcastChannelPoc />}
         />
+        <Route path="/poc/storage-event" element={<StorageEventPoc />} />
         <Route path="/poc/:slug" element={<PocPlaceholder />} />
       </Route>
       {/* Examples open in popup windows, so they get no navigation shell. */}
@@ -104,6 +104,18 @@ export default function App() {
         element={<RequestResponseExample />}
       />
       <Route path="/examples/worker" element={<WorkerExample />} />
+      <Route
+        path="/examples/storage-account"
+        element={<StorageAccountExample />}
+      />
+      <Route
+        path="/examples/storage-settings"
+        element={<StorageSettingsExample />}
+      />
+      <Route
+        path="/examples/storage-refresh"
+        element={<StorageRefreshExample />}
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
