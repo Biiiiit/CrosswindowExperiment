@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HubMessage } from "../../public/workers/protocol.ts";
 // Vite bundles the worker and gives back a constructor that takes the worker's name.
-import HubWorker from "../workers/hub.ts?sharedworker";
+import HubWorker from "../../public/workers/hub.ts?sharedworker";
 
 export type { HubMessage };
 const BEAT_MS = 2000;
