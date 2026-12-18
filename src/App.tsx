@@ -39,11 +39,6 @@ function Nav() {
       <NavLink to="/" end className="nav-home">
         Test bench
       </NavLink>
-      <ul>
-        <li>
-          <NavLink to="/research">Research</NavLink>
-        </li>
-      </ul>
       <NavLink to="/research" className="nav-home">
         Research
       </NavLink>
