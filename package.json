@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p src/workers && vite build",
     "preview": "vite preview",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
     "test:report": "playwright show-report",
     "typecheck:tests": "tsc --noEmit -p tests/tsconfig.json",
-    "dev:cross": "vite --host"
+    "dev:cross": "vite --host",
+    "typecheck:worker": "tsc --noEmit -p src/workers"
   },
   "dependencies": {
     "react": "18.3.1",

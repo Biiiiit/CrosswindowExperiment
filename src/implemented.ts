@@ -3,4 +3,6 @@ export const implemented = new Set<string>([
   "broadcast-channel",
   "post-message",
   "message-channel",
+  "storage-event",
+  "shared-worker",
 ]);

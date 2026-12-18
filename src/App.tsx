@@ -12,6 +12,13 @@ import WebshopExample from "./examples/WebshopExample";
 import BroadcastChannelPoc from "./pages/BroadcastChannelPoc";
 import PostMessagePoc from "./pages/PostMessagePoc";
 import MessageChannelPoc from "./pages/MessageChannelPoc";
+import StorageEventPoc from "./pages/StorageEventPoc";
+import StorageAccountExample from "./examples/StorageAccountExample";
+import StorageSettingsExample from "./examples/StorageSettingsExample";
+import StorageRefreshExample from "./examples/StorageRefreshExample";
+import SharedWorkerPoc from "./pages/SharedWorkerPoc";
+import SharedWorkerFeedExample from "./examples/SharedWorkerFeedExample";
+import SharedWorkerTicketsExample from "./examples/SharedWorkerTicketsExample";
 import ChannelPopup from "./examples/ChannelPopup";
 import IntroduceExample from "./examples/IntroduceExample";
 import RequestResponseExample from "./examples/RequestResponseExample";
@@ -81,6 +88,8 @@ export default function App() {
           path="/poc/broadcast-channel"
           element={<BroadcastChannelPoc />}
         />
+        <Route path="/poc/storage-event" element={<StorageEventPoc />} />
+        <Route path="/poc/shared-worker" element={<SharedWorkerPoc />} />
         <Route path="/poc/:slug" element={<PocPlaceholder />} />
       </Route>
       {/* Examples open in popup windows, so they get no navigation shell. */}
@@ -104,6 +113,26 @@ export default function App() {
         element={<RequestResponseExample />}
       />
       <Route path="/examples/worker" element={<WorkerExample />} />
+      <Route
+        path="/examples/storage-account"
+        element={<StorageAccountExample />}
+      />
+      <Route
+        path="/examples/storage-settings"
+        element={<StorageSettingsExample />}
+      />
+      <Route
+        path="/examples/storage-refresh"
+        element={<StorageRefreshExample />}
+      />
+      <Route
+        path="/examples/shared-worker-feed"
+        element={<SharedWorkerFeedExample />}
+      />
+      <Route
+        path="/examples/shared-worker-tickets"
+        element={<SharedWorkerTicketsExample />}
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
