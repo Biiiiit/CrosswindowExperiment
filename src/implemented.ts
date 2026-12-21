@@ -5,4 +5,5 @@ export const implemented = new Set<string>([
   "message-channel",
   "storage-event",
   "shared-worker",
+  "web-locks",
 ]);

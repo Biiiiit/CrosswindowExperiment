@@ -17,6 +17,9 @@ import StorageAccountExample from "./examples/StorageAccountExample";
 import StorageSettingsExample from "./examples/StorageSettingsExample";
 import StorageRefreshExample from "./examples/StorageRefreshExample";
 import SharedWorkerPoc from "./pages/SharedWorkerPoc";
+import WebLocksPoc from "./pages/WebLocksPoc";
+import WebLocksDocumentExample from "./examples/WebLocksDocumentExample";
+import WebLocksCounterExample from "./examples/WebLocksCounterExample";
 import SharedWorkerFeedExample from "./examples/SharedWorkerFeedExample";
 import SharedWorkerTicketsExample from "./examples/SharedWorkerTicketsExample";
 import ChannelPopup from "./examples/ChannelPopup";
@@ -39,6 +42,11 @@ function Nav() {
       <NavLink to="/" end className="nav-home">
         Test bench
       </NavLink>
+      <ul>
+        <li>
+          <NavLink to="/research">Research</NavLink>
+        </li>
+      </ul>
       <NavLink to="/research" className="nav-home">
         Research
       </NavLink>
@@ -85,6 +93,7 @@ export default function App() {
         />
         <Route path="/poc/storage-event" element={<StorageEventPoc />} />
         <Route path="/poc/shared-worker" element={<SharedWorkerPoc />} />
+        <Route path="/poc/web-locks" element={<WebLocksPoc />} />
         <Route path="/poc/:slug" element={<PocPlaceholder />} />
       </Route>
       {/* Examples open in popup windows, so they get no navigation shell. */}
@@ -127,6 +136,14 @@ export default function App() {
       <Route
         path="/examples/shared-worker-tickets"
         element={<SharedWorkerTicketsExample />}
+      />
+      <Route
+        path="/examples/web-locks-document"
+        element={<WebLocksDocumentExample />}
+      />
+      <Route
+        path="/examples/web-locks-counter"
+        element={<WebLocksCounterExample />}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
