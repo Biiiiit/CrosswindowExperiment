@@ -6,4 +6,5 @@ export const implemented = new Set<string>([
   "storage-event",
   "shared-worker",
   "web-locks",
+  "service-worker",
 ]);

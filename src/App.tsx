@@ -25,6 +25,9 @@ import SharedWorkerTicketsExample from "./examples/SharedWorkerTicketsExample";
 import ChannelPopup from "./examples/ChannelPopup";
 import IntroduceExample from "./examples/IntroduceExample";
 import RequestResponseExample from "./examples/RequestResponseExample";
+import ServiceWorkerPoc from "./pages/ServiceWorkerPoc";
+import ServiceWorkerJobExamples from "./examples/ServiceWorkerJobExample";
+import ServiceWorkerReloadExample from "./examples/ServiceWorkerReloadExample";
 import WorkerExample from "./examples/WorkerExample";
 import Home from "./pages/Home";
 import PocPlaceholder from "./pages/PocPlaceholder";
@@ -94,6 +97,7 @@ export default function App() {
         <Route path="/poc/storage-event" element={<StorageEventPoc />} />
         <Route path="/poc/shared-worker" element={<SharedWorkerPoc />} />
         <Route path="/poc/web-locks" element={<WebLocksPoc />} />
+        <Route path="/poc/:slug" element={<ServiceWorkerPoc />} />
         <Route path="/poc/:slug" element={<PocPlaceholder />} />
       </Route>
       {/* Examples open in popup windows, so they get no navigation shell. */}
@@ -144,6 +148,14 @@ export default function App() {
       <Route
         path="/examples/web-locks-counter"
         element={<WebLocksCounterExample />}
+      />
+      <Route
+        path="/examples/service-worker-reload"
+        element={<ServiceWorkerReloadExample />}
+      />
+      <Route
+        path="/examples/service-worker-job"
+        element={<ServiceWorkerJobExamples />}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
